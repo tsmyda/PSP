@@ -22,10 +22,26 @@ VOCAB = list(AMINO_ACIDS) + [UNK, PAD]
 TOKEN_INDEX = {tok: i for i, tok in enumerate(VOCAB)}
 
 THREE_LETTER = {
-    "A": "ALA", "C": "CYS", "D": "ASP", "E": "GLU", "F": "PHE",
-    "G": "GLY", "H": "HIS", "I": "ILE", "K": "LYS", "L": "LEU",
-    "M": "MET", "N": "ASN", "P": "PRO", "Q": "GLN", "R": "ARG",
-    "S": "SER", "T": "THR", "V": "VAL", "W": "TRP", "Y": "TYR",
+    "A": "ALA", 
+    "C": "CYS", 
+    "D": "ASP", 
+    "E": "GLU", 
+    "F": "PHE",
+    "G": "GLY", 
+    "H": "HIS", 
+    "I": "ILE", 
+    "K": "LYS", 
+    "L": "LEU",
+    "M": "MET", 
+    "N": "ASN", 
+    "P": "PRO", 
+    "Q": "GLN", 
+    "R": "ARG",
+    "S": "SER", 
+    "T": "THR", 
+    "V": "VAL", 
+    "W": "TRP", 
+    "Y": "TYR",
     UNK: "UNK",
 }
 

@@ -11,7 +11,8 @@ for big in 0 1; do
     while read -r e; do
       [ -z "$e" ] && continue
       f="data/structures/$s/pdb/${e%_*}.cif"
-      size=$(stat -c %s "$f" 2>/dev/null || echo 0)
+      # GNU stat (Linux), then BSD stat (macOS); missing file -> 0
+      size=$(stat -c %s "$f" 2>/dev/null || stat -f %z "$f" 2>/dev/null || echo 0)
       if (( (size > 100000000) == big )); then echo "$s $e"; fi
     done < "splits/${s}_pdb.txt"
   done | xargs -P $([ $big = 1 ] && echo 2 || echo 8) -L1 sh -c \
