@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
 prepare_splits.py
-Usage: python3 scripts/prepare_splits.py --team pdb   (for Team 1)
-       python3 scripts/prepare_splits.py --team af    (for Team 2)
+Usage: python3 scripts/prepare_splits.py --team pdb
+       python3 scripts/prepare_splits.py --team af
 
 Reads data/clusters-by-entity-50.txt, writes splits/{train,eval,test}_<team>.txt.
 """

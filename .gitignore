@@ -26,3 +26,6 @@ docs/**/*.pdf
 .idea/
 *.swp
 .DS_Store
+
+# External evaluation tools (scripts/install_tools.sh)
+tools/

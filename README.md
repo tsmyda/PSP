@@ -9,7 +9,11 @@
 │   ├── extract_chain.py        # cut out the chains of one entity (gemmi)
 │   ├── run_extract.sh          # run extract_chain.py for all splits in parallel
 │   ├── make_fasta.py           # chain mmCIF -> FASTA (SEQRES or observed residues)
-│   └── predict.py              # dummy predictor: FASTA -> CA-only PDB + PNG
+│   ├── predict.py              # dummy predictor: FASTA -> CA-only PDB + PNG
+│   ├── install_tools.sh        # TM-score + OpenStructure into tools/
+│   ├── metrics.py              # RMSD, TM-score, GDT_TS (TMscore), lDDT (OpenStructure)
+│   ├── ost_lddt.py             # CA-only lDDT, run with tools/ost/bin/ost
+│   └── evaluate.py             # predictions vs reference -> CSV + plots
 ├── splits/                     # protein IDs per split (tracked in git)
 │   ├── {train,eval,test}_pdb.txt
 │   └── excluded.txt            # IDs removed after sampling (no atomic coordinates)
@@ -37,6 +41,28 @@ Requires [uv](https://docs.astral.sh/uv/) and `wget`. Works on Linux and macOS.
 
 ```bash
 uv sync --extra cpu     # or --extra cu128 for NVIDIA GPU; on macOS both give CPU + MPS
+```
+
+## Run
+
+```bash
+uv sync --extra cpu
+mkdir -p data
+wget -P data https://cdn.rcsb.org/resources/sequence/clusters/clusters-by-entity-50.txt
+scripts/download_structures.sh test pdb   
+scripts/run_extract.sh
+uv run scripts/make_fasta.py data/chains/test/*.cif --out-dir data/fasta/test
+
+# Prediction for 1 protein
+uv run scripts/predict.py data/fasta/test/10ZN_3.fasta --out-dir predictions/
+# Prediction for all test proteins
+for f in data/fasta/test/*.fasta; do
+  uv run scripts/predict.py "$f" --out-dir predictions/test --seed 42
+done
+
+# Evaluation
+scripts/install_tools.sh
+uv run scripts/evaluate.py --pred-dir predictions/test --ref-dir data/chains/test --out-dir results/test --workers 8
 ```
 
 ## Pipeline
@@ -105,7 +131,30 @@ uv run scripts/predict.py data/fasta/test/10ZN_3.fasta --out-dir predictions/
 - `--seed` makes the output reproducible.
 - **Output:** `predictions/<id>.pdb` (one CA `ATOM` record per residue) and `predictions/<id>.png` (3D CA trace colored by residue index).
 
-#### Sequence encoding
+### Stage 3: evaluation
+
+**6. Tools: `install_tools.sh`**
+
+```bash
+scripts/install_tools.sh
+```
+
+- Compiles [TM-score](https://zhanggroup.org/TM-score/) from source into `tools/TMscore` and installs [OpenStructure](https://openstructure.org) from bioconda into `tools/ost` (needs `g++` and `conda`).
+
+**7. Metrics: `evaluate.py` → `metrics.py`**
+
+```bash
+uv run scripts/evaluate.py --pred-dir predictions/test --ref-dir data/chains/test --out-dir results/test
+```
+
+- `metrics.write_reference_ca` takes the first model and first chain of the reference, keeps one CA per residue and numbers it by `label_seq_id` (SEQRES position). Predictions are numbered 1..L along SEQRES, so both tools can pair residues by number.
+- `metrics.tm_score` runs `TMscore model ref`: **RMSD** (Å, over common residues), **TM-score** and **GDT_TS** (0–1, normalized by reference length).
+- `metrics.lddt` runs `scripts/ost_lddt.py` in OpenStructure: global **lDDT** on CA atoms (`lDDTScorer(bb_only=True)`). `ost compare-structures --bb-lddt` gives 0 for CA-only models, because its chain mapper drops residues without a full backbone.
+- **Output:** `results/<split>/metrics.csv` (`proteinID,RMSD,TM_score,GDT_TS,lDDT`), `distributions.png`, `vs_length.png`, `correlations.png`.
+
+The dummy model scores TM-score ≈ 0.17 (the level of unrelated structures). GDT_TS, lDDT and RMSD depend on length: very short chains get high scores by chance.
+___
+### Sequence encoding example
 
 The sequence is encoded into a one-hot tensor `(D, N)` and a boolean mask `(D,)`:
 
@@ -126,3 +175,14 @@ pos   tok  mask | A C D E F G H I K L M N P Q R S T V W Y X P
   6 <PAD> False | 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1
   7 <PAD> False | 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1
 ```
+___
+### Evaluation metrics
+
+All metrics compare CA atoms of the prediction and the reference, paired by residue number (SEQRES position). `L` is the number of reference residues with a CA.
+
+| Metric | Range | Better | What it measures |
+|--------|-------|--------|------------------|
+| RMSD | 0-inf Å | lower | Root-mean-square distance between paired CA atoms after optimal superposition. Dominated by the worst parts and grows with length. |
+| TM-score | 0–1 | higher | Measures the global structural similarity between two 3D structures. < 0.17 is the level of unrelated structures; > 0.5 means the same fold. |
+| GDT_TS | 0–1 | higher | Mean fraction of residues within 1, 2, 4 and 8 Å of the reference, each after its own best superposition. Fixed cutoffs make it easier to score high on short chains. |
+| lDDT (CA) | 0–1 | higher | Superposition-free: for every pair of reference CA atoms closer than 15 Å, checks whether the predicted distance stays within 0.5, 1, 2 and 4 Å of the reference distance, and averages the fraction kept. Measures local accuracy; a random chain still gets ~0.2 from the fixed 3.8 Å distance between neighbours. |

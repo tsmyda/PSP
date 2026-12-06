@@ -79,6 +79,8 @@ class DummyStructureModel(nn.Module):
         return coords - coords.mean(dim=0)
 
 
+
+# Plotting
 def write_pdb(path, residues, coords, chain_id="A"):
     lines = []
     for i, (res, (x, y, z)) in enumerate(zip(residues, coords.tolist()), start=1):
@@ -105,6 +107,7 @@ def plot_trace(path, coords, title):
     plt.close(fig)
 
 
+
 def pick_device(name):
     if name != "auto":
         return torch.device(name)
@@ -113,6 +116,7 @@ def pick_device(name):
     if torch.backends.mps.is_available():
         return torch.device("mps")
     return torch.device("cpu")
+
 
 
 def main():
