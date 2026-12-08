@@ -29,3 +29,6 @@ docs/**/*.pdf
 
 # External evaluation tools (scripts/install_tools.sh)
 tools/
+
+# Per-residue lDDT PDB files (evaluate.py --save-pdb)
+results/*/pdb/

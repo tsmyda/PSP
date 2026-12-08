@@ -13,7 +13,8 @@
 │   ├── install_tools.sh        # TM-score + OpenStructure into tools/
 │   ├── metrics.py              # RMSD, TM-score, GDT_TS (TMscore), lDDT (OpenStructure)
 │   ├── ost_lddt.py             # CA-only lDDT, run with tools/ost/bin/ost
-│   └── evaluate.py             # predictions vs reference -> CSV + plots
+│   ├── evaluate.py             # predictions vs reference -> CSV + plots
+│   └── color_lddt.pml          # PyMOL: color a prediction by per-residue lDDT
 ├── splits/                     # protein IDs per split (tracked in git)
 │   ├── {train,eval,test}_pdb.txt
 │   └── excluded.txt            # IDs removed after sampling (no atomic coordinates)
@@ -151,8 +152,16 @@ uv run scripts/evaluate.py --pred-dir predictions/test --ref-dir data/chains/tes
 - `metrics.tm_score` runs `TMscore model ref`: **RMSD** (Å, over common residues), **TM-score** and **GDT_TS** (0–1, normalized by reference length).
 - `metrics.lddt` runs `scripts/ost_lddt.py` in OpenStructure: global **lDDT** on CA atoms (`lDDTScorer(bb_only=True)`). `ost compare-structures --bb-lddt` gives 0 for CA-only models, because its chain mapper drops residues without a full backbone.
 - **Output:** `results/<split>/metrics.csv` (`proteinID,RMSD,TM_score,GDT_TS,lDDT`), `distributions.png`, `vs_length.png`, `correlations.png`.
+- `--save-pdb` also keeps `results/<split>/pdb/<id>_ref_ca.pdb` (CA reference) and `<id>_pred_lddt.pdb` (prediction with per-residue lDDT in the B-factor column, `-1` = residue not in the reference). Not tracked in git (~25 MB for test).
 
-The dummy model scores TM-score ≈ 0.17 (the level of unrelated structures). GDT_TS, lDDT and RMSD depend on length: very short chains get high scores by chance.
+**8. Visualization: per-residue lDDT in PyMOL**
+
+```bash
+uv run scripts/evaluate.py --save-pdb
+pymol results/test/pdb/10ZN_3_pred_lddt.pdb -d "set_name 10ZN_3_pred_lddt, pred" scripts/color_lddt.pml
+```
+
+- Colors the prediction from red (lDDT 0) through yellow to green (lDDT 1) with a fixed 0–1 scale, so colors are comparable between proteins; grey residues were not scored.
 ___
 ### Sequence encoding example
 

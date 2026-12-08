@@ -64,10 +64,12 @@ def tm_score(model_pdb, reference_pdb):
     return scores
 
 
-def lddt(model_pdb, reference_pdb):
-    """Global lDDT on CA atoms only (OpenStructure lDDTScorer, bb_only=True), 0-1."""
+def lddt(model_pdb, reference_pdb, out_pdb=None):
+    """Global lDDT on CA atoms only (OpenStructure lDDTScorer, bb_only=True), 0-1.
+    With out_pdb, also writes the model with per-residue lDDT as B-factor."""
+    extra = [str(out_pdb)] if out_pdb else []
     out = subprocess.run(
-        [str(OST), str(OST_LDDT), str(model_pdb), str(reference_pdb)],
+        [str(OST), str(OST_LDDT), str(model_pdb), str(reference_pdb), *extra],
         capture_output=True, text=True, check=True,
     ).stdout
     # ost prints progress lines first; the score is the last line

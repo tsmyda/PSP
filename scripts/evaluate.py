@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Usage:
-#   python evaluate.py [--pred-dir DIR] [--ref-dir DIR] [--out-dir DIR] [--workers W]
+#   python evaluate.py [--pred-dir DIR] [--ref-dir DIR] [--out-dir DIR] [--workers W] [--save-pdb]
 # Example:
 #   uv run scripts/evaluate.py --pred-dir predictions/test --ref-dir data/chains/test --out-dir results/test
 #
@@ -9,6 +9,8 @@
 #   distributions.png  histogram of each metric
 #   vs_length.png      each metric against reference length (residues with CA)
 #   correlations.png   TM-score against the other metrics
+# With --save-pdb also writes <out-dir>/pdb/<id>_ref_ca.pdb (CA reference) and
+# <id>_pred_lddt.pdb (prediction with per-residue lDDT as B-factor, -1 = not scored).
 # Proteins that fail are reported and left out of the CSV.
 import argparse
 import csv
@@ -28,11 +30,12 @@ COLUMNS = ["proteinID", "RMSD", "TM_score", "GDT_TS", "lDDT"]
 LABELS = {"RMSD": "RMSD [Å]", "TM_score": "TM-score", "GDT_TS": "GDT_TS", "lDDT": "lDDT (CA)"}
 
 
-def evaluate_one(pred_pdb, ref_cif, tmp_dir):
-    ref_pdb = Path(tmp_dir) / f"{pred_pdb.stem}_ref.pdb"
+def evaluate_one(pred_pdb, ref_cif, tmp_dir, pdb_dir=None):
+    ref_pdb = Path(pdb_dir or tmp_dir) / f"{pred_pdb.stem}_ref_ca.pdb"
+    lddt_pdb = Path(pdb_dir) / f"{pred_pdb.stem}_pred_lddt.pdb" if pdb_dir else None
     length = metrics.write_reference_ca(ref_cif, ref_pdb)
     scores = metrics.tm_score(pred_pdb, ref_pdb)
-    scores["lDDT"] = metrics.lddt(pred_pdb, ref_pdb)
+    scores["lDDT"] = metrics.lddt(pred_pdb, ref_pdb, lddt_pdb)
     return {"proteinID": pred_pdb.stem, **scores}, length
 
 
@@ -74,7 +77,12 @@ def main():
     parser.add_argument("--ref-dir", type=Path, default=Path("data/chains/test"))
     parser.add_argument("--out-dir", type=Path, default=Path("results/test"))
     parser.add_argument("--workers", type=int, default=4)
+    parser.add_argument("--save-pdb", action="store_true", help="keep CA references and lDDT-colored predictions")
     args = parser.parse_args()
+
+    pdb_dir = args.out_dir / "pdb" if args.save_pdb else None
+    if pdb_dir:
+        pdb_dir.mkdir(parents=True, exist_ok=True)
 
     pairs = []
     for pred_pdb in sorted(args.pred_dir.glob("*.pdb")):
@@ -88,7 +96,7 @@ def main():
 
     def run(pair):
         try:
-            return evaluate_one(*pair, tmp_dir)
+            return evaluate_one(*pair, tmp_dir, pdb_dir)
         except Exception as e:  # one broken structure should not stop the run
             print(f"{pair[0].stem}: failed: {e}")
             return None
